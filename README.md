@@ -33,8 +33,10 @@ For installation instructions, read [Iterable's iOS SDK](https://support.iterabl
   and add the Swift package (the `IterableSDK` product to your app target and
   `IterableAppExtensions` to your Notification Service Extension).
 - **Carthage** users should add `github "Iterable/iterable-swift-sdk"` to their
-  `Cartfile` and build XCFrameworks with
-  `carthage update --use-xcframeworks --platform iOS`. On Xcode 27, read
+  `Cartfile` and build XCFrameworks from source with
+  `carthage update --use-xcframeworks --no-use-binaries --platform iOS`.
+  Without `--no-use-binaries`, Carthage downloads the prebuilt release assets
+  and installs only `IterableAppExtensions`, not `IterableSDK`. On Xcode 27, read
   [Carthage troubleshooting](https://support.iterable.com/hc/articles/360035392251#carthage-troubleshooting)
   for a deployment target workaround.
 
