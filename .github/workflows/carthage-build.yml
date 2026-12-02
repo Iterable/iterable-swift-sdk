@@ -6,6 +6,13 @@ on:
     branches:
       - master
 
+permissions:
+  contents: read
+
+concurrency:
+  group: carthage-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   carthage-build:
     runs-on: macos-15
@@ -24,9 +31,12 @@ jobs:
           carthage version
 
       # Builds every shared framework scheme from source, the same way a customer's
-      # `carthage update --use-xcframeworks --no-use-binaries` does.
+      # `carthage update --use-xcframeworks --no-use-binaries` does. Library evolution
+      # matches the release XCFrameworks and the setup that surfaced SDK-132 and SDK-305.
       - name: Build XCFrameworks with Carthage
-        run: carthage build --no-skip-current --use-xcframeworks --platform iOS
+        run: |
+          echo "BUILD_LIBRARY_FOR_DISTRIBUTION = YES" > "$RUNNER_TEMP/carthage.xcconfig"
+          XCODE_XCCONFIG_FILE="$RUNNER_TEMP/carthage.xcconfig" carthage build --no-skip-current --use-xcframeworks --platform iOS
 
       - name: Verify XCFrameworks
         run: |
@@ -39,5 +49,9 @@ jobs:
                 exit 1
               fi
             done
+            if ! ls Carthage/Build/$framework.xcframework/ios-arm64/$framework.framework/Modules/$framework.swiftmodule/*.swiftinterface >/dev/null 2>&1; then
+              echo "::error::Missing .swiftinterface for $framework"
+              exit 1
+            fi
           done
           ls Carthage/Build
