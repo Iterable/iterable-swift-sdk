@@ -2,7 +2,6 @@
 
 [![License](https://img.shields.io/github/license/Iterable/swift-sdk)](https://opensource.org/licenses/MIT)
 [![codecov](https://codecov.io/gh/Iterable/iterable-swift-sdk/branch/master/graph/badge.svg?token=0UoacOYS0G)](https://codecov.io/gh/Iterable/iterable-swift-sdk)
-[![pod](https://img.shields.io/cocoapods/v/Iterable-iOS-SDK)](https://cocoapods.org/pods/Iterable-iOS-SDK)
 [![Carthage compatible](https://img.shields.io/badge/Carthage-compatible-4BC51D.svg?style=flat)](https://github.com/Carthage/Carthage)
 
 
@@ -22,6 +21,18 @@ Iterable's iOS SDK supports iOS 10 and higher.
 ## Installation
 
 For installation instructions, read [Iterable's iOS SDK](https://support.iterable.com/hc/articles/360035018152).
+
+- **Swift Package Manager** is the recommended way to install the SDK. Add
+  `https://github.com/Iterable/iterable-swift-sdk` as a package dependency.
+- **CocoaPods** is deprecated. CocoaPods trunk became read-only on December 2,
+  2026, so `6.7.5` is the last version of `Iterable-iOS-SDK` and
+  `Iterable-iOS-AppExtensions` available from trunk. Existing installs keep
+  working, but new releases ship only through Swift Package Manager and GitHub.
+  To migrate, remove the Iterable pods from your `Podfile`, run `pod install`,
+  and add the Swift package (the `IterableSDK` product to your app target and
+  `IterableAppExtensions` to your Notification Service Extension).
+- **Carthage** users should add `github "Iterable/iterable-swift-sdk"` to their
+  `Cartfile` and build XCFrameworks with `carthage update --use-xcframeworks`.
 
 ## Features
 
