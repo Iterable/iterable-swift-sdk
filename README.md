@@ -27,12 +27,16 @@ For installation instructions, read [Iterable's iOS SDK](https://support.iterabl
 - **CocoaPods** is deprecated. CocoaPods trunk became read-only on December 2,
   2026, so `6.7.5` is the last version of `Iterable-iOS-SDK` and
   `Iterable-iOS-AppExtensions` available from trunk. Existing installs keep
-  working, but new releases ship only through Swift Package Manager and GitHub.
+  working, but later versions are available only through Swift Package
+  Manager, Carthage, and GitHub releases.
   To migrate, remove the Iterable pods from your `Podfile`, run `pod install`,
   and add the Swift package (the `IterableSDK` product to your app target and
   `IterableAppExtensions` to your Notification Service Extension).
 - **Carthage** users should add `github "Iterable/iterable-swift-sdk"` to their
-  `Cartfile` and build XCFrameworks with `carthage update --use-xcframeworks`.
+  `Cartfile` and build XCFrameworks with
+  `carthage update --use-xcframeworks --platform iOS`. On Xcode 27, read
+  [Carthage troubleshooting](https://support.iterable.com/hc/articles/360035392251#carthage-troubleshooting)
+  for a deployment target workaround.
 
 ## Features
 
