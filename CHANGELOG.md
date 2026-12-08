@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 ## [Unreleased]
 ### Fixed
-- `IterableInAppManagerProtocol.show(message:)` no longer displays a message whose `expiresAt` has passed. Previously, automatic display and `getMessages()` skipped expired messages, but an app that held a message reference and called `show(message:)` later could still present it. When `consume` is `true` (the default), the expired message is also marked consumed locally and an `inAppConsume` request is sent so it is removed server-side; with `consume: false` the message is left in place.
+- `show(message:)` and `show(message:consume:callback:)` no longer display an in-app message whose `expiresAt` has passed. Automatic display and `getMessages()` already skipped expired messages, but an app that kept a message, or looked one up by ID (as the React Native SDK does), could still show it after it expired. The expired message is left as is, whatever the value of `consume`, and `callback` isn't called. This matches Android.
 
 ## [6.7.5]
 ### Added
