@@ -425,7 +425,7 @@ class InAppManager: NSObject, IterableInternalInAppManagerProtocol {
         var processor = MessagesProcessor(inAppDelegate: inAppDelegate,
                                           inAppDisplayChecker: self,
                                           messagesMap: messagesMap,
-                                          currentDate: dateProvider.currentDate,
+                                          dateProvider: dateProvider,
                                           isContextCurrent: { [weak self] in
                                               self?.canProcessMessages(identityContext: identityContext,
                                                                        processingRevision: processingRevision) ?? false

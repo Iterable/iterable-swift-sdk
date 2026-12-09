@@ -4,7 +4,8 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 ## [Unreleased]
 ### Fixed
-- `show(message:)` and `show(message:consume:callback:)` no longer display an in-app message whose `expiresAt` has passed. Automatic display and `getMessages()` already skipped expired messages, but an app that kept a message, or looked one up by ID (as the React Native SDK does), could still show it after it expired. The expired message is left as is, whatever the value of `consume`, and `callback` isn't called. This matches Android.
+- `show(message:)` and `show(message:consume:callback:)` no longer display an in-app message whose `expiresAt` has passed. Automatic display and `getMessages()` already skipped expired messages, but an app that kept a message, or looked one up by ID (as the React Native SDK does), could still show it after it expired. The expired message is left as is, whatever the value of `consume`, and `callback` isn't called. Since nothing is displayed, no in-app open, click, or close events are tracked for it; its delivery is still tracked when the message syncs. This matches Android.
+- Automatic display now checks a message's expiration again after `IterableInAppDelegate.onNew(message:)` returns `.show`. The delegate can block (the React Native SDK waits up to 2 seconds for JavaScript), so a message could expire in the meantime and then wasn't shown, and the next pending message waited for the next sync or foreground. The expired message is now skipped and the next one is processed right away. This matches Android.
 
 ## [6.7.5]
 ### Added
