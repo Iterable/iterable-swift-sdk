@@ -19,9 +19,13 @@ import Foundation
     /// - returns: A count of unread inbox messages
     @objc func getUnreadInboxMessagesCount() -> Int
     
+    /// Messages whose `expiresAt` has passed are not shown, matching `getMessages()`.
+    ///
     /// - parameter message: The message to show.
     @objc(showMessage:) func show(message: IterableInAppMessage)
     
+    /// Messages whose `expiresAt` has passed are not shown, matching `getMessages()`. They are left untouched and `callback` is not called.
+    ///
     /// - parameter message: The message to show.
     /// - parameter consume: Set to true to consume the event from the server queue if the message is shown. This should be default.
     /// - parameter callback: block of code to execute once the user clicks on a link or button in the in-app notification.

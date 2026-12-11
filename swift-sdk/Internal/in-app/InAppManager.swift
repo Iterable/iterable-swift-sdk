@@ -412,10 +412,24 @@ class InAppManager: NSObject, IterableInternalInAppManagerProtocol {
     // Not a pure function.
     private func showMessage(fromMessagesProcessorResult messagesProcessorResult: MessagesProcessorResult) {
         if case let MessagesProcessorResult.show(message, _) = messagesProcessorResult {
-            lastDisplayTime = dateProvider.currentDate
+            let previousDisplayTime = lastDisplayTime
+            let displayTime = dateProvider.currentDate
+            lastDisplayTime = displayTime
             ITBDebug("Setting last display time: \(String(describing: lastDisplayTime))")
             
-            show(message: message, consume: !message.saveToInbox)
+            // If the message expires before main runs the display (for example when main is busy),
+            // undo the display time and look for the next message instead of waiting for the next sync.
+            DispatchQueue.main.async { [weak self] in
+                self?.showInternal(message: message, consume: !message.saveToInbox, onExpired: { [weak self] in
+                    guard let self = self else { return }
+                    self.identityCoordinator.withCriticalSection {
+                        if self.lastDisplayTime == displayTime {
+                            self.lastDisplayTime = previousDisplayTime
+                        }
+                    }
+                    self.scheduleNextInAppMessage()
+                })
+            }
         }
     }
     
@@ -425,7 +439,7 @@ class InAppManager: NSObject, IterableInternalInAppManagerProtocol {
         var processor = MessagesProcessor(inAppDelegate: inAppDelegate,
                                           inAppDisplayChecker: self,
                                           messagesMap: messagesMap,
-                                          currentDate: dateProvider.currentDate,
+                                          dateProvider: dateProvider,
                                           isContextCurrent: { [weak self] in
                                               self?.canProcessMessages(identityContext: identityContext,
                                                                        processingRevision: processingRevision) ?? false
@@ -478,7 +492,8 @@ class InAppManager: NSObject, IterableInternalInAppManagerProtocol {
     
     private func showInternal(message: IterableInAppMessage,
                               consume: Bool,
-                              callback: ITBURLCallback? = nil) {
+                              callback: ITBURLCallback? = nil,
+                              onExpired: (() -> Void)? = nil) {
         ITBInfo()
         
         guard !message.isJsonOnly else {
@@ -487,6 +502,12 @@ class InAppManager: NSObject, IterableInternalInAppManagerProtocol {
         
         guard Thread.isMainThread else {
             ITBError("This must be called from the main thread")
+            return
+        }
+        
+        guard !InAppManager.isExpired(message: message, currentDate: dateProvider.currentDate) else {
+            ITBInfo("Not showing message \(message.messageId): it has expired")
+            onExpired?()
             return
         }
         
