@@ -1386,6 +1386,53 @@ class InAppTests: XCTestCase {
         XCTAssertEqual(storedExpiring?.consumed, false)
     }
     
+    func testAutoDisplayShowsNextMessageWhenFirstExpiresBeforeMainRuns() {
+        let shown = expectation(description: "next message shown")
+        
+        let dateProvider = MainThreadLaterDateProvider()
+        let now = dateProvider.now
+        let mockInAppFetcher = MockInAppFetcher()
+        let mockInAppDisplayer = MockInAppDisplayer()
+        mockInAppDisplayer.onShow.onSuccess { message in
+            XCTAssertEqual(message.messageId, "next")
+            shown.fulfill()
+        }
+        
+        let mockInAppDelegate = MockInAppDelegate(showInApp: .show)
+        var onNewMessageIds = [String]()
+        mockInAppDelegate.onNewMessageCallback = { message in
+            onNewMessageIds.append(message.messageId)
+            if message.messageId == "expiring" {
+                // From here on the main thread sees "expiring" as expired, as if main were busy until then.
+                dateProvider.mainThreadOffset = 2.0
+            }
+        }
+        let config = IterableConfig()
+        config.inAppDelegate = mockInAppDelegate
+        
+        let internalApi = InternalIterableAPI.initializeForTesting(config: config,
+                                                                   dateProvider: dateProvider,
+                                                                   inAppFetcher: mockInAppFetcher,
+                                                                   inAppDisplayer: mockInAppDisplayer)
+        internalApi.email = "user@example.com"
+        
+        let expiring = IterableInAppMessage(messageId: "expiring",
+                                            campaignId: 1,
+                                            expiresAt: now.addingTimeInterval(1.0),
+                                            content: IterableHtmlInAppContent(edgeInsets: .zero, html: "<html></html>"),
+                                            priorityLevel: 100)
+        let next = IterableInAppMessage(messageId: "next",
+                                        campaignId: 2,
+                                        expiresAt: now.addingTimeInterval(3600.0),
+                                        content: IterableHtmlInAppContent(edgeInsets: .zero, html: "<html></html>"),
+                                        priorityLevel: 200)
+        mockInAppFetcher.mockMessagesAvailableFromServer(internalApi: internalApi, messages: [expiring, next])
+        
+        wait(for: [shown], timeout: testExpectationTimeout)
+        XCTAssertEqual(onNewMessageIds, ["expiring", "next"])
+        XCTAssertEqual(internalApi.inAppManager.getMessage(withId: "expiring")?.read, false)
+    }
+    
     /// `consume: nil` calls `show(message:)`, otherwise `show(message:consume:callback:)`.
     private func verifyShow(secondsAfterExpiry: TimeInterval, consume: Bool?, expectShown: Bool) {
         let fetched = expectation(description: "message fetched")
@@ -3430,5 +3477,15 @@ extension IterableInAppMessage {
                               "consumed", consumed,
                               "read", read,
                               pairSeparator: " = ", separator: "\n")
+    }
+}
+
+/// Returns `now` off the main thread and `now + mainThreadOffset` on it.
+private final class MainThreadLaterDateProvider: DateProviderProtocol {
+    let now = Date()
+    var mainThreadOffset: TimeInterval = 0
+    
+    var currentDate: Date {
+        Thread.isMainThread ? now.addingTimeInterval(mainThreadOffset) : now
     }
 }
