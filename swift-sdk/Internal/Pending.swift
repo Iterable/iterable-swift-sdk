@@ -20,7 +20,7 @@ extension IterableError: LocalizedError {
 // This has only two public methods
 // either there is a success with result
 // or there is a failure with error
-// There is no way to set value a result in this class.
+// There is no way to set a result value in this class.
 //
 // Thread-safety: all mutations of `result`, `successCallbacks`, and `errorCallbacks`
 // are serialized through `stateQueue`. Callbacks are snapshotted under `.sync` and
