@@ -9,7 +9,7 @@ struct InAppMessageParser {
         case parseFailed(reason: String, messageId: String?)
     }
     
-    /// Given json payload, It will construct array of IterableInAppMessage or ParseError
+    /// Given json payload, it will construct array of IterableInAppMessage or ParseError
     /// The caller needs to make sure to consume errored out messages
     static func parse(payload: [AnyHashable: Any]) -> [Result<IterableInAppMessage, ParseError>] {
         getInAppDicts(fromPayload: payload).map {
