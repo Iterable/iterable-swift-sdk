@@ -3,6 +3,8 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 ## [Unreleased]
+### Changed
+- CocoaPods is deprecated. CocoaPods trunk became read-only on December 2, 2026, so `6.7.5` is the last version of `Iterable-iOS-SDK` and `Iterable-iOS-AppExtensions` published to trunk. Later releases are available through Swift Package Manager, Carthage, and GitHub releases. Existing CocoaPods installs keep working. The podspecs stay in the repository for apps that source the pods from git.
 
 ## [6.7.5]
 ### Added
