@@ -1,0 +1,57 @@
+name: Carthage build
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: carthage-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  carthage-build:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+
+      - uses: maxim-lobanov/setup-xcode@60606e260d2fc5762a71e64e74b2174e8ea3c8bd # v1.6.0
+        with:
+          xcode-version: '16.4'
+
+      - name: Install Carthage
+        run: |
+          command -v carthage >/dev/null || brew install carthage
+          carthage version
+
+      # Builds every shared framework scheme from source, the same way a customer's
+      # `carthage update --use-xcframeworks --no-use-binaries` does. Library evolution
+      # matches the release XCFrameworks and the setup that surfaced SDK-132 and SDK-305.
+      - name: Build XCFrameworks with Carthage
+        run: |
+          echo "BUILD_LIBRARY_FOR_DISTRIBUTION = YES" > "$RUNNER_TEMP/carthage.xcconfig"
+          XCODE_XCCONFIG_FILE="$RUNNER_TEMP/carthage.xcconfig" carthage build --no-skip-current --use-xcframeworks --platform iOS
+
+      - name: Verify XCFrameworks
+        run: |
+          set -e
+          for framework in IterableSDK IterableAppExtensions; do
+            for slice in ios-arm64 ios-arm64_x86_64-simulator; do
+              path="Carthage/Build/$framework.xcframework/$slice/$framework.framework"
+              if [ ! -d "$path" ]; then
+                echo "::error::Missing $path"
+                exit 1
+              fi
+            done
+            if ! ls Carthage/Build/$framework.xcframework/ios-arm64/$framework.framework/Modules/$framework.swiftmodule/*.swiftinterface >/dev/null 2>&1; then
+              echo "::error::Missing .swiftinterface for $framework"
+              exit 1
+            fi
+          done
+          ls Carthage/Build
