@@ -14,14 +14,15 @@ struct MessagesProcessor {
     init(inAppDelegate: IterableInAppDelegate,
          inAppDisplayChecker: InAppDisplayChecker,
          messagesMap: OrderedDictionary<String, IterableInAppMessage>,
-         currentDate: Date,
+         dateProvider: DateProviderProtocol,
          isContextCurrent: @escaping () -> Bool) {
         ITBInfo()
         
         self.inAppDelegate = inAppDelegate
         self.inAppDisplayChecker = inAppDisplayChecker
         self.messagesMap = messagesMap
-        self.currentDate = currentDate
+        self.dateProvider = dateProvider
+        self.currentDate = dateProvider.currentDate
         self.isContextCurrent = isContextCurrent
     }
     
@@ -79,6 +80,12 @@ struct MessagesProcessor {
         let returnValue = inAppDelegate.onNew(message: message)
         if returnValue == .show {
             ITBDebug("delegate returned show")
+            // onNew can block (the React Native delegate waits up to 2 seconds for JS),
+            // so the message may have expired since it was picked.
+            if let expiresAt = message.expiresAt, dateProvider.currentDate >= expiresAt {
+                ITBDebug("message expired during onNew, skipping")
+                return .skip(message)
+            }
             return .show(message)
         } else {
             ITBDebug("delegate returned skip")
@@ -119,6 +126,7 @@ struct MessagesProcessor {
     private let inAppDelegate: IterableInAppDelegate
     private let inAppDisplayChecker: InAppDisplayChecker
     private var messagesMap: OrderedDictionary<String, IterableInAppMessage>
+    private let dateProvider: DateProviderProtocol
     private let currentDate: Date
     private let isContextCurrent: () -> Bool
 }

@@ -1316,6 +1316,201 @@ class InAppTests: XCTestCase {
         wait(for: [expectation1], timeout: testExpectationTimeout)
     }
     
+    func testShowDoesNotDisplayExpiredMessage() {
+        verifyShow(secondsAfterExpiry: 60, consume: nil, expectShown: false)
+    }
+    
+    func testShowWithConsumeDoesNotDisplayExpiredMessage() {
+        verifyShow(secondsAfterExpiry: 60, consume: true, expectShown: false)
+    }
+    
+    func testShowWithNoConsumeDoesNotDisplayExpiredMessage() {
+        verifyShow(secondsAfterExpiry: 60, consume: false, expectShown: false)
+    }
+    
+    func testShowDoesNotDisplayMessageAtExpiresAt() {
+        verifyShow(secondsAfterExpiry: 0, consume: true, expectShown: false)
+    }
+    
+    func testShowDisplaysMessageBeforeExpiresAt() {
+        verifyShow(secondsAfterExpiry: -1, consume: true, expectShown: true)
+    }
+    
+    func testAutoDisplaySkipsMessageThatExpiresDuringOnNew() {
+        let shown = expectation(description: "next message shown")
+        
+        let mockDateProvider = MockDateProvider()
+        let now = mockDateProvider.currentDate
+        let mockInAppFetcher = MockInAppFetcher()
+        let mockInAppDisplayer = MockInAppDisplayer()
+        mockInAppDisplayer.onShow.onSuccess { message in
+            XCTAssertEqual(message.messageId, "next")
+            shown.fulfill()
+        }
+        
+        // Like the React Native delegate, which can block for up to 2 seconds before answering.
+        let mockInAppDelegate = MockInAppDelegate(showInApp: .show)
+        var onNewMessageIds = [String]()
+        mockInAppDelegate.onNewMessageCallback = { message in
+            onNewMessageIds.append(message.messageId)
+            if message.messageId == "expiring" {
+                mockDateProvider.currentDate = now.addingTimeInterval(2.0)
+            }
+        }
+        let config = IterableConfig()
+        config.inAppDelegate = mockInAppDelegate
+        
+        let internalApi = InternalIterableAPI.initializeForTesting(config: config,
+                                                                   dateProvider: mockDateProvider,
+                                                                   inAppFetcher: mockInAppFetcher,
+                                                                   inAppDisplayer: mockInAppDisplayer)
+        internalApi.email = "user@example.com"
+        
+        let expiring = IterableInAppMessage(messageId: "expiring",
+                                            campaignId: 1,
+                                            expiresAt: now.addingTimeInterval(1.0),
+                                            content: IterableHtmlInAppContent(edgeInsets: .zero, html: "<html></html>"),
+                                            priorityLevel: 100)
+        let next = IterableInAppMessage(messageId: "next",
+                                        campaignId: 2,
+                                        expiresAt: now.addingTimeInterval(3600.0),
+                                        content: IterableHtmlInAppContent(edgeInsets: .zero, html: "<html></html>"),
+                                        priorityLevel: 200)
+        mockInAppFetcher.mockMessagesAvailableFromServer(internalApi: internalApi, messages: [expiring, next])
+        
+        wait(for: [shown], timeout: testExpectationTimeout)
+        XCTAssertEqual(onNewMessageIds, ["expiring", "next"])
+        let storedExpiring = internalApi.inAppManager.getMessage(withId: "expiring")
+        XCTAssertEqual(storedExpiring?.didProcessTrigger, true)
+        XCTAssertEqual(storedExpiring?.read, false)
+        XCTAssertEqual(storedExpiring?.consumed, false)
+    }
+    
+    func testAutoDisplayShowsNextMessageWhenFirstExpiresBeforeMainRuns() {
+        let shown = expectation(description: "next message shown")
+        
+        let dateProvider = MainThreadLaterDateProvider()
+        let now = dateProvider.now
+        let mockInAppFetcher = MockInAppFetcher()
+        let mockInAppDisplayer = MockInAppDisplayer()
+        mockInAppDisplayer.onShow.onSuccess { message in
+            XCTAssertEqual(message.messageId, "next")
+            shown.fulfill()
+        }
+        
+        let mockInAppDelegate = MockInAppDelegate(showInApp: .show)
+        var onNewMessageIds = [String]()
+        mockInAppDelegate.onNewMessageCallback = { message in
+            onNewMessageIds.append(message.messageId)
+            if message.messageId == "expiring" {
+                // From here on the main thread sees "expiring" as expired, as if main were busy until then.
+                dateProvider.mainThreadOffset = 2.0
+            }
+        }
+        let config = IterableConfig()
+        config.inAppDelegate = mockInAppDelegate
+        
+        let internalApi = InternalIterableAPI.initializeForTesting(config: config,
+                                                                   dateProvider: dateProvider,
+                                                                   inAppFetcher: mockInAppFetcher,
+                                                                   inAppDisplayer: mockInAppDisplayer)
+        internalApi.email = "user@example.com"
+        
+        let expiring = IterableInAppMessage(messageId: "expiring",
+                                            campaignId: 1,
+                                            expiresAt: now.addingTimeInterval(1.0),
+                                            content: IterableHtmlInAppContent(edgeInsets: .zero, html: "<html></html>"),
+                                            priorityLevel: 100)
+        let next = IterableInAppMessage(messageId: "next",
+                                        campaignId: 2,
+                                        expiresAt: now.addingTimeInterval(3600.0),
+                                        content: IterableHtmlInAppContent(edgeInsets: .zero, html: "<html></html>"),
+                                        priorityLevel: 200)
+        mockInAppFetcher.mockMessagesAvailableFromServer(internalApi: internalApi, messages: [expiring, next])
+        
+        wait(for: [shown], timeout: testExpectationTimeout)
+        XCTAssertEqual(onNewMessageIds, ["expiring", "next"])
+        XCTAssertEqual(internalApi.inAppManager.getMessage(withId: "expiring")?.read, false)
+    }
+    
+    /// `consume: nil` calls `show(message:)`, otherwise `show(message:consume:callback:)`.
+    private func verifyShow(secondsAfterExpiry: TimeInterval, consume: Bool?, expectShown: Bool) {
+        let fetched = expectation(description: "message fetched")
+        let shown = expectation(description: "message shown")
+        shown.isInverted = !expectShown
+        let callbackCalled = expectation(description: "callback called")
+        callbackCalled.isInverted = !(expectShown && consume != nil)
+        let consumeSent = expectation(description: "inAppConsume sent")
+        consumeSent.isInverted = !(expectShown && consume != false)
+        
+        let mockDateProvider = MockDateProvider()
+        let mockInAppFetcher = MockInAppFetcher()
+        let mockInAppDisplayer = MockInAppDisplayer()
+        mockInAppDisplayer.onShow.onSuccess { _ in
+            shown.fulfill()
+        }
+        
+        let mockNetworkSession = MockNetworkSession()
+        mockNetworkSession.requestCallback = { urlRequest in
+            if urlRequest.url!.absoluteString.contains(Const.Path.inAppConsume) {
+                consumeSent.fulfill()
+            }
+        }
+        
+        let config = IterableConfig()
+        config.inAppDelegate = MockInAppDelegate(showInApp: .skip)
+        
+        let internalApi = InternalIterableAPI.initializeForTesting(config: config,
+                                                                   dateProvider: mockDateProvider,
+                                                                   networkSession: mockNetworkSession,
+                                                                   inAppFetcher: mockInAppFetcher,
+                                                                   inAppDisplayer: mockInAppDisplayer)
+        internalApi.email = "user@example.com"
+        
+        let expiresAt = mockDateProvider.currentDate.addingTimeInterval(60.0)
+        let message = IterableInAppMessage(messageId: "messageId-1",
+                                           campaignId: 1,
+                                           expiresAt: expiresAt,
+                                           content: IterableHtmlInAppContent(edgeInsets: .zero, html: "<html></html>"))
+        mockInAppFetcher.mockMessagesAvailableFromServer(internalApi: internalApi, messages: [message]).onSuccess { [weak internalApi] _ in
+            guard let internalApi = internalApi else {
+                XCTFail("Expected internalApi to be not nil")
+                return
+            }
+            XCTAssertEqual(internalApi.inAppManager.getMessages().count, 1)
+            
+            mockDateProvider.currentDate = expiresAt.addingTimeInterval(secondsAfterExpiry)
+            
+            // Look the message up by ID, like the React Native bridge does.
+            guard let heldMessage = internalApi.inAppManager.getMessage(withId: "messageId-1") else {
+                XCTFail("Expected the message to still be stored")
+                return
+            }
+            if let consume = consume {
+                internalApi.inAppManager.show(message: heldMessage, consume: consume) { _ in
+                    callbackCalled.fulfill()
+                }
+            } else {
+                internalApi.inAppManager.show(message: heldMessage)
+            }
+            fetched.fulfill()
+        }
+        
+        wait(for: [fetched], timeout: testExpectationTimeout)
+        if expectShown {
+            wait(for: [shown], timeout: testExpectationTimeout)
+            mockInAppDisplayer.click(url: URL(string: "https://example.com")!)
+            for pending in [callbackCalled, consumeSent] {
+                wait(for: [pending], timeout: pending.isInverted ? testExpectationTimeoutForInverted : testExpectationTimeout)
+            }
+        } else {
+            wait(for: [shown, callbackCalled, consumeSent], timeout: testExpectationTimeoutForInverted)
+        }
+        let storedMessage = internalApi.inAppManager.getMessage(withId: "messageId-1")
+        XCTAssertEqual(storedMessage?.read, expectShown)
+        XCTAssertEqual(storedMessage?.consumed, expectShown && consume != false)
+    }
+    
     func testEmptyInAppManager() {
         let expectation1 = expectation(description: "scheduleSync() returns a true value")
         let expectation2 = expectation(description: "reset() returns a true value")
@@ -3282,5 +3477,15 @@ extension IterableInAppMessage {
                               "consumed", consumed,
                               "read", read,
                               pairSeparator: " = ", separator: "\n")
+    }
+}
+
+/// Returns `now` off the main thread and `now + mainThreadOffset` on it.
+private final class MainThreadLaterDateProvider: DateProviderProtocol {
+    let now = Date()
+    var mainThreadOffset: TimeInterval = 0
+    
+    var currentDate: Date {
+        Thread.isMainThread ? now.addingTimeInterval(mainThreadOffset) : now
     }
 }
