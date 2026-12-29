@@ -18,12 +18,16 @@ on:
         type: boolean
         description: "Is this a prerelease?"
         default: false
+
+permissions:
+  contents: write
+
 env:
   VERSION: ${{ github.event.inputs.version_number }}
   BRANCH: ${{ github.event.inputs.branch }}
   CHANGELOG_SECTION: ${{ github.event.inputs.changelog_section }}
   OUTPUT_DIR: ./output_dir
-  GITHUB_TOKEN: ${{ secrets.SDK_RELEASE_TOKEN }}
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   RELEASE_BRANCH:
   SET_PRERELEASE: ${{ github.event.inputs.set_prerelease }}
   SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
