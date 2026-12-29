@@ -48,7 +48,7 @@ open class IterableInboxViewController: UITableViewController {
     @IBInspectable public var cellNibName: String? = nil
     
     /// Set this to `true` to show a popup when an inbox message is selected in the list.
-    /// Set this to `false`to push inbox message into navigation stack.
+    /// Set this to `false` to push inbox message into navigation stack.
     @IBInspectable public var isPopup: Bool = true {
         didSet {
             if isPopup {
@@ -59,14 +59,14 @@ open class IterableInboxViewController: UITableViewController {
         }
     }
     
-    /// We default, we don't show any message when inbox is empty.
+    /// By default, we don't show any message when inbox is empty.
     /// If you want to show a message, such as, "There are no messages", you will
     /// have to set the `noMessagesTitle` and  `noMessagesBody` properties below.
 
-    /// Use this to set the title to show when there are no message in the inbox.
+    /// Use this to set the title to show when there are no messages in the inbox.
     @IBInspectable public var noMessagesTitle: String? = nil
 
-    /// Use this to set the message to show when there are no message in the inbox.
+    /// Use this to set the message to show when there are no messages in the inbox.
     @IBInspectable public var noMessagesBody: String? = nil
     
     /// If `true`, the inbox badge will show a number when there are any unread messages in the inbox.
@@ -77,7 +77,7 @@ open class IterableInboxViewController: UITableViewController {
     public var popupModalPresentationStyle: UIModalPresentationStyle? = nil
     
     /// Set this property to override default inbox display behavior. You should set either this property
-    /// or `viewDelegateClassName`property but not both.
+    /// or `viewDelegateClassName` property but not both.
     public var viewDelegate: IterableInboxViewControllerViewDelegate? {
         didSet {
             guard let viewDelegate = self.viewDelegate else {

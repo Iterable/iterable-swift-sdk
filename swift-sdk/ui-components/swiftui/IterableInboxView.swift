@@ -12,18 +12,18 @@ public struct IterableInboxView: View {
     public init() {
     }
     
-    /// We default, we don't show any message when inbox is empty.
+    /// By default, we don't show any message when inbox is empty.
     /// If you want to show a message, such as, "There are no messages", you will
     /// have to set the `noMessagesTitle` and  `noMessagesBody` properties below.
 
-    /// Use this to set the title to show when there are no message in the inbox.
+    /// Use this to set the title to show when there are no messages in the inbox.
     public func noMessagesTitle(_ value: String) -> IterableInboxView {
         var view = self
         view.noMessagesTitle = value
         return view
     }
     
-    /// Use this to set the message to show when there are no message in the inbox.
+    /// Use this to set the message to show when there are no messages in the inbox.
     public func noMessagesBody(_ value: String) -> IterableInboxView {
         var view = self
         view.noMessagesBody = value
@@ -39,7 +39,7 @@ public struct IterableInboxView: View {
     }
     
     /// Set this to `true` to show a popup when an inbox message is selected in the list.
-    /// Set this to `false`to push inbox message into navigation stack.
+    /// Set this to `false` to push inbox message into navigation stack.
     public func isPopup(_ value: Bool) -> IterableInboxView {
         var view = self
         view.isPopup = value
